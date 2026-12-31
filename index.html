@@ -11,11 +11,11 @@
     <meta property="og:image:height" content="630">
 
     <link id="dynamic-favicon" rel="icon" type="image/png">
-    <link id="dynamic-apple-icon" rel="apple-touch-icon">
+    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="icon-192.png">
     <link id="dynamic-manifest" rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Tiro+Bangla&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Galada&family=Tiro+Bangla&family=Tiro+Bangla&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Hind Siliguri', sans-serif;
@@ -248,7 +248,34 @@
                 height: 180px !important;
             }
         }
+        /* মোবাইল লেআউট সংশোধন */
+        @media (max-width: 767px) {
+            html, body { width: 100%; max-width: 100%; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+            img, video, iframe, canvas { max-width: 100%; }
+            /* ছোট স্ক্রিনে বড় হেডার আটকে থাকবে না, শুধু মেনু আটকে থাকবে */
+            body > header { position: relative !important; padding: 10px 12px !important; }
+            body > nav { top: 0 !important; }
+            body > nav div { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            /* লেখার ঘরে চাপ দিলে আইফোন যেন নিজে জুম না করে */
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+            /* পপআপ স্ক্রিনের মাপে, উপর থেকে নিচে স্ক্রল করা যাবে */
+            [id$="-modal"] { align-items: flex-start !important; padding: 8px !important; overflow-y: auto; }
+            [id$="-modal"] > div { width: 100% !important; max-width: 100% !important; min-width: 0; margin: 0 auto; max-height: none !important; }
+            [id$="-modal"] * { min-width: 0; }
+            #photocard-canvas { width: 100% !important; height: auto !important; max-height: none !important; }
+            #modal-news-content { overflow-wrap: anywhere; }
+        }
+    
+        body.dark-reading-mode { background:#0b1120; color:#e2e8f0; }
+        .dark-reading-mode .animated-colorful-header { background:#111827; animation:none; }
+        .dark-reading-mode .vibrant-brand-text { background:none; -webkit-text-fill-color:#f8fafc; }
+        .dark-reading-mode :is(.bg-white,.bg-gray-50,.bg-slate-50,.bg-gray-100,.bg-slate-100) { background-color:#1e293b !important; }
+        .dark-reading-mode :is(.text-gray-900,.text-gray-800,.text-gray-700,.text-slate-900,.text-slate-800,.text-slate-700) { color:#e2e8f0 !important; }
+        .dark-reading-mode :is(.text-gray-600,.text-gray-500,.text-slate-600,.text-slate-500) { color:#94a3b8 !important; }
+        .dark-reading-mode :is(.border,.border-t,.border-b,.border-y,.news-card) { border-color:#334155; }
+        .dark-reading-mode :is(input,textarea,select) { background-color:#0f172a !important; color:#e2e8f0 !important; }
     </style>
+    <meta name="theme-color" content="#b91c1c">
 </head>
 <body class="flex flex-col min-h-screen">
 
@@ -1047,12 +1074,17 @@
             idCardPrefix: "BT",
             storagePrefix: "bt_news_",
             defaultAdminPass: "1234",
-            visitorDisplayOffset: 1000,
+            visitorDisplayOffset: 0,
             imgbbApiKey: "YOUR_IMGBB_API_KEY",
             customLogoUrl: "",
             customWordmarkLogoUrl: "",
             firebaseConfig: {
-                apiKey: "YOUR_FIREBASE_API_KEY"
+                apiKey: "AIzaSyA25N1tZ4tozRK36h3CORbdiy7CEjzk91I",
+                authDomain: "bakerganj-times-news-1e1cd.firebaseapp.com",
+                projectId: "bakerganj-times-news-1e1cd",
+                storageBucket: "bakerganj-times-news-1e1cd.firebasestorage.app",
+                messagingSenderId: "897103069204",
+                appId: "1:897103069204:web:fcb2cce86119a17da3e701"
             }
         };
 
@@ -1083,7 +1115,7 @@
             eventTitle: `ঈদ মোবারক! ${PORTAL_CONFIG.fullName}-এর পক্ষ থেকে সকল পাঠককে আন্তরিক শুভেচ্ছা`,
             eventSub: `${PORTAL_CONFIG.slogan} — আপনার ও আপনার পরিবারের আনন্দময় ও নিরাপদ সময় কামনা করছি।`,
             pollQuestion: "অনলাইন সংবাদমাধ্যমে বস্তুনিষ্ঠ ও নিরপেক্ষ সংবাদ পরিবেশনই কি পাঠকের প্রধান আস্থার জায়গা?",
-            pollVotes: { yes: 142, no: 14, neutral: 28 }
+            pollVotes: { yes: 0, no: 0, neutral: 0 }
         };
 
         let dailyPrayerTimes = { fajr: "০৫:০২", sunrise: "০৬:১৮", dhuhr: "১১:৫২", asr: "০৩:৩৫", maghrib: "০৫:১১", isha: "০৬:২৮", city: "বরিশাল ও বাকেরগঞ্জ" };
@@ -1150,7 +1182,9 @@
             }
         };
 
+        var authOps = null, isAdmin = false, visitorsStarted = false;
         function getActiveSession() {
+            if (authOps) return isAdmin ? { role: 'super', name: 'মাস্টার অ্যাডমিন' } : null;
             try {
                 const raw = localStorage.getItem(STORAGE_KEY_AUTH);
                 if (!raw) return null;
@@ -1170,6 +1204,7 @@
             updateSessionUI();
         }
         window.logoutSession = function() {
+            if (authOps) authOps.signOut(auth);
             savedAuthSession = null;
             try { localStorage.removeItem(STORAGE_KEY_AUTH); } catch (e) {}
             updateSessionUI();
@@ -1393,8 +1428,13 @@
                 document.getElementById('db-status-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> লাইভ ক্লাউড`;
                 listenToCloudSettings();
                 listenToNews();
-                authMod.signInAnonymously(auth).catch(() => {});
-                authMod.onAuthStateChanged(auth, (user) => { if (user) trackAndListenSiteVisitors(); });
+                authOps = authMod;
+                authMod.onAuthStateChanged(auth, (user) => {
+                    if (!user) return authMod.signInAnonymously(auth).catch(() => {});
+                    isAdmin = user.email === PORTAL_CONFIG.email;
+                    savedAuthSession = getActiveSession(); updateSessionUI();
+                    if (!visitorsStarted) { visitorsStarted = true; trackAndListenSiteVisitors(); }
+                });
             } catch (error) {
                 document.getElementById('db-status-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> লোকাল প্রিভিউ`;
                 trackLocalFallbackVisitors();
@@ -1402,7 +1442,7 @@
         }
 
         let totalSiteVisitors = 0;
-        const VISITOR_DISPLAY_OFFSET = PORTAL_CONFIG.visitorDisplayOffset || 1000;
+        const VISITOR_DISPLAY_OFFSET = PORTAL_CONFIG.visitorDisplayOffset || 0;
 
         function updateVisitorUI(realCount) {
             totalSiteVisitors = Number(realCount || 0);
@@ -1462,6 +1502,7 @@
             }, () => {});
         }
 
+        function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
         function toBnNum(num) {
             const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
             return String(num || 0).replace(/\d/g, d => bn[d]);
@@ -1513,9 +1554,9 @@
                             <span class="w-5 h-5 rounded-full bg-red-600 text-white font-bold flex items-center justify-center">${toBnNum(idx + 1)}</span>
                             <span class="text-gray-500 font-semibold"><i class="far fa-eye text-blue-600 mr-0.5"></i>${toBnNum(item.views || 0)}</span>
                         </div>
-                        <h4 class="font-editorial font-bold text-sm text-gray-900 line-clamp-2 leading-snug">${item.title}</h4>
+                        <h4 class="font-editorial font-bold text-sm text-gray-900 line-clamp-2 leading-snug">${esc(item.title)}</h4>
                     </div>
-                    <span class="text-[10px] text-red-600 font-bold mt-2">${item.category}</span>
+                    <span class="text-[10px] text-red-600 font-bold mt-2">${esc(item.category)}</span>
                 </div>`).join('');
         }
         function renderVideoGallerySection() {
@@ -1533,7 +1574,7 @@
                         </div>
                         <div class="min-w-0">
                             <span class="text-[10px] font-bold text-red-400 uppercase">${ytId ? 'ভিডিও প্রতিবেদন' : item.category}</span>
-                            <h4 class="font-editorial font-bold text-sm text-white group-hover:text-amber-300 line-clamp-2 mt-0.5">${item.title}</h4>
+                            <h4 class="font-editorial font-bold text-sm text-white group-hover:text-amber-300 line-clamp-2 mt-0.5">${esc(item.title)}</h4>
                             <span class="text-[10px] text-slate-400 mt-1 block"><i class="far fa-clock mr-1"></i>${formatTime(item.timestamp)}</span>
                         </div>
                     </div>`;
@@ -1608,13 +1649,13 @@
             let leadHtml = `
                 <div class="lg:col-span-7 bg-white rounded-2xl overflow-hidden shadow-md border border-gray-200 lead-news-card animate-fade-in-up flex flex-col">
                     <div onclick="openReadModal('${leadNews.id}')" class="relative h-64 sm:h-80 bg-gray-900 cursor-pointer overflow-hidden group">
-                        <img src="${leadNews.image}" onerror="this.src='https://placehold.co/800x450/991b1b/ffffff?text=News'" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
-                        <span class="absolute top-3 left-3 badge-vibrant text-white text-xs font-bold px-3 py-1 rounded-full shadow">${leadNews.category}</span>
+                        <img src="${esc(leadNews.image)}" onerror="this.src='https://placehold.co/800x450/991b1b/ffffff?text=News'" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <span class="absolute top-3 left-3 badge-vibrant text-white text-xs font-bold px-3 py-1 rounded-full shadow">${esc(leadNews.category)}</span>
                     </div>
                     <div class="p-5 flex-grow flex flex-col justify-between">
                         <div onclick="openReadModal('${leadNews.id}')" class="cursor-pointer">
-                            <h3 class="font-editorial text-xl sm:text-2xl font-bold text-gray-900 hover:text-red-600 transition leading-snug mb-2">${leadNews.title}</h3>
-                            <p class="text-sm text-gray-600 line-clamp-3 leading-relaxed mb-4">${leadNews.content}</p>
+                            <h3 class="font-editorial text-xl sm:text-2xl font-bold text-gray-900 hover:text-red-600 transition leading-snug mb-2">${esc(leadNews.title)}</h3>
+                            <p class="text-sm text-gray-600 line-clamp-3 leading-relaxed mb-4">${esc(leadNews.content)}</p>
                         </div>
                         <div class="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                             <div class="flex items-center gap-3">
@@ -1634,10 +1675,10 @@
             if (sideNews.length > 0) {
                 leadHtml += `<div class="lg:col-span-5 flex flex-col gap-4">` + sideNews.map(item => `
                     <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-200 news-card animate-fade-in-up flex gap-3.5 items-center">
-                        <img onclick="openReadModal('${item.id}')" src="${item.image}" class="w-28 h-24 rounded-lg object-cover shrink-0 cursor-pointer bg-gray-900">
+                        <img onclick="openReadModal('${item.id}')" src="${esc(item.image)}" class="w-28 h-24 rounded-lg object-cover shrink-0 cursor-pointer bg-gray-900">
                         <div class="flex-grow min-w-0">
-                            <span class="text-[11px] font-bold text-red-600">${item.category}</span>
-                            <h4 onclick="openReadModal('${item.id}')" class="font-editorial font-bold text-gray-900 hover:text-red-600 text-base leading-snug line-clamp-2 cursor-pointer mt-0.5">${item.title}</h4>
+                            <span class="text-[11px] font-bold text-red-600">${esc(item.category)}</span>
+                            <h4 onclick="openReadModal('${item.id}')" class="font-editorial font-bold text-gray-900 hover:text-red-600 text-base leading-snug line-clamp-2 cursor-pointer mt-0.5">${esc(item.title)}</h4>
                             <div class="flex items-center justify-between mt-2 text-[11px] text-gray-500">
                                 <span><i class="far fa-eye mr-1"></i>${toBnNum(item.views || 0)}</span>
                                 <button onclick="generatePhotoCard('${item.id}')" class="text-red-600 font-bold hover:underline">ফটো কার্ড</button>
@@ -1652,13 +1693,13 @@
                 return `
                     <div class="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-200 news-card animate-fade-in-up flex flex-col">
                         <div onclick="openReadModal('${item.id}')" class="relative h-48 bg-gray-900 cursor-pointer overflow-hidden group">
-                            <img src="${item.image}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-                            <span class="absolute top-2.5 left-2.5 badge-vibrant text-white text-[11px] font-bold px-2.5 py-0.5 rounded">${item.category}</span>
+                            <img src="${esc(item.image)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                            <span class="absolute top-2.5 left-2.5 badge-vibrant text-white text-[11px] font-bold px-2.5 py-0.5 rounded">${esc(item.category)}</span>
                         </div>
                         <div class="p-4 flex-grow flex flex-col justify-between">
                             <div onclick="openReadModal('${item.id}')" class="cursor-pointer">
-                                <h4 class="font-editorial font-bold text-lg text-gray-900 hover:text-red-600 transition leading-snug line-clamp-2 mb-2">${item.title}</h4>
-                                <p class="text-xs text-gray-600 line-clamp-2 mb-3">${item.content}</p>
+                                <h4 class="font-editorial font-bold text-lg text-gray-900 hover:text-red-600 transition leading-snug line-clamp-2 mb-2">${esc(item.title)}</h4>
+                                <p class="text-xs text-gray-600 line-clamp-2 mb-3">${esc(item.content)}</p>
                             </div>
                             <div class="pt-2.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
                                 <span><i class="far fa-eye text-blue-600 mr-0.5"></i>${toBnNum(item.views || 0)}</span>
@@ -1710,13 +1751,13 @@
             document.getElementById('modal-news-content').innerHTML = `
                 <div class="space-y-4">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full">${news.category}</span>
+                        <span class="bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full">${esc(news.category)}</span>
                         <span class="text-xs text-gray-500"><i class="far fa-clock mr-1"></i>${formatTime(news.timestamp)}</span>
                         <span class="text-xs text-blue-600 font-semibold"><i class="far fa-eye mr-1"></i>${toBnNum(news.views || 0)} বার পঠিত</span>
                     </div>
-                    <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-gray-900 leading-snug">${news.title}</h2>
+                    <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-gray-900 leading-snug">${esc(news.title)}</h2>
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 border-y border-gray-200 py-2.5">
-                        <span>প্রতিবেদক: <strong>${news.reporter || 'নিজস্ব প্রতিবেদক'}</strong></span>
+                        <span>প্রতিবেদক: <strong>${esc(news.reporter || 'নিজস্ব প্রতিবেদক')}</strong></span>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button id="tts-read-btn" onclick="toggleSpeakArticle('${news.id}')" class="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold"><i class="fas fa-volume-up mr-1"></i>শুনুন</button>
                             <button onclick="printArticleView('${news.id}')" class="bg-slate-100 text-slate-800 border px-2.5 py-1 rounded-lg font-bold"><i class="fas fa-print mr-1"></i>প্রিন্ট</button>
@@ -1727,10 +1768,10 @@
                             <button onclick="deleteNewsArticle('${news.id}')" class="bg-red-50 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg font-bold"><i class="fas fa-trash mr-1"></i>মুছুন</button>
                         </div>
                     </div>
-                    <div class="rounded-xl overflow-hidden bg-gray-950"><img src="${news.image}" class="w-full max-h-[450px] object-contain mx-auto"></div>
+                    <div class="rounded-xl overflow-hidden bg-gray-950"><img src="${esc(news.image)}" class="w-full max-h-[450px] object-contain mx-auto"></div>
                     ${videoHtml}
                     ${buildSponsorAdBannerHtml('article')}
-                    <div id="article-body-text" style="font-size:${articleFontSizePx}px" class="text-gray-800 leading-relaxed whitespace-pre-line">${news.content}</div>
+                    <div id="article-body-text" style="font-size:${articleFontSizePx}px" class="text-gray-800 leading-relaxed whitespace-pre-line">${esc(news.content)}</div>
                     <div class="bg-gray-50 p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2">
                         <div class="flex gap-2">
                             <button onclick="toggleLikeNews('${news.id}')" class="${isLiked ? 'bg-red-600 text-white' : 'bg-white text-red-600 border border-red-200'} px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fas fa-heart mr-1"></i>লাইক (${toBnNum(news.likes || 0)})</button>
@@ -1754,7 +1795,7 @@
                         <div class="space-y-2 max-h-56 overflow-y-auto">
                             ${comments.length === 0 ? '<p class="text-xs text-gray-400 italic">এখনো কোনো মন্তব্য নেই।</p>' : comments.map((c, idx) => `
                                 <div class="bg-gray-50 p-3 rounded-xl border flex justify-between items-start gap-2">
-                                    <div><div class="text-xs font-bold text-gray-900">${c.name} <span class="text-[10px] font-normal text-gray-400 ml-1">${formatTime(c.time)}</span></div><p class="text-xs text-gray-700 mt-1">${c.text}</p></div>
+                                    <div><div class="text-xs font-bold text-gray-900">${esc(c.name)} <span class="text-[10px] font-normal text-gray-400 ml-1">${formatTime(c.time)}</span></div><p class="text-xs text-gray-700 mt-1">${esc(c.text)}</p></div>
                                     ${savedAuthSession && savedAuthSession.role === 'super' ? `<button onclick="deleteComment('${news.id}', ${idx})" class="text-red-500 text-xs"><i class="fas fa-trash"></i></button>` : ''}
                                 </div>`).join('')}
                         </div>
@@ -1778,7 +1819,7 @@
             const news = allNews.find(n => n.id === id); if (!news) return;
             const w = window.open('', '_blank', 'width=850,height=900');
             if (!w) return window.print();
-            w.document.write(`<html lang="bn"><head><title>${news.title}</title></head><body style="font-family:sans-serif;padding:30px"><h1>${PORTAL_CONFIG.fullName}</h1><h2>${news.title}</h2><img src="${news.image}" style="max-width:100%"><p>${news.content}</p><script>window.onload=function(){window.print();}<\/script></body></html>`);
+            w.document.write(`<html lang="bn"><head><title>${esc(news.title)}</title></head><body style="font-family:sans-serif;padding:30px"><h1>${PORTAL_CONFIG.fullName}</h1><h2>${esc(news.title)}</h2><img src="${esc(news.image)}" style="max-width:100%"><p>${esc(news.content)}</p><script>window.onload=function(){window.print();}<\/script></body></html>`);
             w.document.close();
         };
         window.closeReadModal = function() { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); document.getElementById('read-modal').classList.add('hidden'); };
@@ -1905,9 +1946,13 @@
             if (staff) { badge.classList.remove('hidden'); badge.innerText = `প্রতিনিধি: ${staff.name}`; document.getElementById('news-reporter').value = `${staff.name}, ${staff.role}`; }
             else badge.classList.add('hidden');
         };
-        function verifyAdminOrStaff(inputPass) {
+        async function verifyAdminOrStaff(inputPass) {
             const active = getActiveSession(); if (active) return active;
-            if (inputPass === portalSettings.adminPass || inputPass === PORTAL_CONFIG.defaultAdminPass) {
+            if (authOps) {
+                try { await authOps.signInWithEmailAndPassword(auth, PORTAL_CONFIG.email, inputPass); isAdmin = true; updateSessionUI(); return getActiveSession(); }
+                catch (e) { return null; }
+            }
+            if (inputPass === portalSettings.adminPass) {
                 const s = { role: 'super', pass: inputPass, name: 'মাস্টার অ্যাডমিন' }; saveAuthSession(s); return s;
             }
             const staff = (portalSettings.subAdmins || []).find(s => s.pass === inputPass && s.active !== false);
@@ -1916,7 +1961,7 @@
         }
         window.handlePostNews = async function(e) {
             e.preventDefault();
-            if (!verifyAdminOrStaff(document.getElementById('admin-password').value.trim())) return showToast('ভুল পাসওয়ার্ড!');
+            if (!await verifyAdminOrStaff(document.getElementById('admin-password').value.trim())) return showToast('ভুল পাসওয়ার্ড!');
             const editId = document.getElementById('edit-news-id').value;
             const payload = {
                 title: document.getElementById('news-title').value.trim(),
@@ -1934,7 +1979,7 @@
                 showToast('সংবাদ আপডেট হয়েছে!');
             } else {
                 const art = { ...payload, views: 0, likes: 0, comments: [], timestamp: Date.now() };
-                if (db && fbOps) { try { art.id = (await fbOps.addDoc(fbOps.collection(db, `${PORTAL_CONFIG.storagePrefix}articles`), art)).id; } catch (err) { art.id = 'local-' + Date.now(); } }
+                if (db && fbOps) { try { art.id = (await fbOps.addDoc(fbOps.collection(db, `${PORTAL_CONFIG.storagePrefix}articles`), art)).id; } catch (err) { return showToast('ক্লাউডে প্রকাশ হয়নি! লগইন ও Rules দেখুন।'); } }
                 else art.id = 'local-' + Date.now();
                 allNews.unshift(art); showToast('নতুন সংবাদ প্রকাশিত হয়েছে!');
             }
@@ -1975,13 +2020,13 @@
         window.removeSponsorAd = function(i) { portalSettings.sponsorAds.splice(i, 1); renderAdminAdList(); renderSponsorAds(); };
         function renderAdminAdList() {
             const c = document.getElementById('ad-list-container'); if (!c) return;
-            c.innerHTML = (portalSettings.sponsorAds || []).map((ad, i) => `<div class="bg-white px-3 py-2 rounded border flex justify-between"><strong>${ad.title}</strong><div class="flex gap-2"><button type="button" onclick="toggleSponsorAdStatus(${i})" class="text-amber-600 font-bold">${ad.active !== false ? 'বন্ধ' : 'চালু'}</button><button type="button" onclick="removeSponsorAd(${i})" class="text-red-600 font-bold">মুছুন</button></div></div>`).join('') || '<p class="text-gray-500 italic">কোনো বিজ্ঞাপন নেই।</p>';
+            c.innerHTML = (portalSettings.sponsorAds || []).map((ad, i) => `<div class="bg-white px-3 py-2 rounded border flex justify-between"><strong>${esc(ad.title)}</strong><div class="flex gap-2"><button type="button" onclick="toggleSponsorAdStatus(${i})" class="text-amber-600 font-bold">${ad.active !== false ? 'বন্ধ' : 'চালু'}</button><button type="button" onclick="removeSponsorAd(${i})" class="text-red-600 font-bold">মুছুন</button></div></div>`).join('') || '<p class="text-gray-500 italic">কোনো বিজ্ঞাপন নেই।</p>';
         }
         function buildSponsorAdBannerHtml(slot) {
             const ads = (portalSettings.sponsorAds || []).filter(a => a.active !== false && (a.slot === 'both' || a.slot === slot));
             if (!ads.length) return '';
             const ad = ads[Math.floor(Math.random() * ads.length)];
-            return ad.image ? `<div class="bg-white rounded-xl border overflow-hidden"><img src="${ad.image}" class="w-full max-h-36 object-cover mx-auto"></div>` : `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3"><strong>${ad.title}</strong><p class="text-xs">${ad.desc || ''}</p></div>`;
+            return ad.image ? `<div class="bg-white rounded-xl border overflow-hidden"><img src="${esc(ad.image)}" class="w-full max-h-36 object-cover mx-auto"></div>` : `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3"><strong>${esc(ad.title)}</strong><p class="text-xs">${esc(ad.desc || '')}</p></div>`;
         }
         function renderSponsorAds() { const el = document.getElementById('home-ad-slot'); if (el) el.innerHTML = buildSponsorAdBannerHtml('home'); }
 
@@ -2009,11 +2054,11 @@
             document.getElementById('stat-box-views').innerText = toBnNum(v);
             document.getElementById('stat-box-likes').innerText = toBnNum(l);
             document.getElementById('stat-box-comments').innerText = toBnNum(c);
-            document.getElementById('analytics-news-list').innerHTML = [...allNews].sort((a, b) => (b.views || 0) - (a.views || 0)).map((n, i) => `<div class="bg-white/10 px-2 py-1 rounded flex justify-between"><span class="truncate">${toBnNum(i + 1)}. ${n.title}</span><span class="text-amber-300 shrink-0">${toBnNum(n.views || 0)}</span></div>`).join('');
+            document.getElementById('analytics-news-list').innerHTML = [...allNews].sort((a, b) => (b.views || 0) - (a.views || 0)).map((n, i) => `<div class="bg-white/10 px-2 py-1 rounded flex justify-between"><span class="truncate">${toBnNum(i + 1)}. ${esc(n.title)}</span><span class="text-amber-300 shrink-0">${toBnNum(n.views || 0)}</span></div>`).join('');
         }
         function renderStaffList() {
             const c = document.getElementById('staff-list-container');
-            c.innerHTML = (portalSettings.subAdmins || []).map((s, i) => `<div class="bg-white px-2.5 py-2 rounded border flex flex-wrap justify-between gap-2"><div><strong>${s.name}</strong> (${s.role}) • পাস: ${s.pass}</div><div class="flex gap-2"><button type="button" onclick="openPressIdCardModal('${s.name}','${s.role}')" class="text-emerald-700 font-bold">আইডি কার্ড</button><button type="button" onclick="editSubAdmin(${i})" class="text-blue-600 font-bold">এডিট</button><button type="button" onclick="removeSubAdmin(${i})" class="text-red-600 font-bold">মুছুন</button></div></div>`).join('') || '<p class="text-gray-400 italic">কোনো প্রতিনিধি নেই।</p>';
+            c.innerHTML = (portalSettings.subAdmins || []).map((s, i) => `<div class="bg-white px-2.5 py-2 rounded border flex flex-wrap justify-between gap-2"><div><strong>${esc(s.name)}</strong> (${esc(s.role)}) • পাস: ${s.pass}</div><div class="flex gap-2"><button type="button" onclick="openPressIdCardModal('${esc(s.name)}','${esc(s.role)}')" class="text-emerald-700 font-bold">আইডি কার্ড</button><button type="button" onclick="editSubAdmin(${i})" class="text-blue-600 font-bold">এডিট</button><button type="button" onclick="removeSubAdmin(${i})" class="text-red-600 font-bold">মুছুন</button></div></div>`).join('') || '<p class="text-gray-400 italic">কোনো প্রতিনিধি নেই।</p>';
         }
         window.addOrUpdateSubAdmin = function() {
             const name = document.getElementById('new-staff-name').value.trim(), role = document.getElementById('new-staff-role').value.trim() || 'প্রতিনিধি', pass = document.getElementById('new-staff-pass').value.trim();
@@ -2032,8 +2077,8 @@
             e.preventDefault();
             const active = getActiveSession();
             const passVal = document.getElementById('settings-current-pass').value.trim();
-            if (!(active && active.role === 'super') && passVal !== portalSettings.adminPass && passVal !== PORTAL_CONFIG.defaultAdminPass) return showToast('ভুল পাসওয়ার্ড! (ডিফল্ট: 1234)');
-            const np = document.getElementById('settings-new-pass')?.value.trim(); if (np) portalSettings.adminPass = np;
+            if (!(active && active.role === 'super') && (await verifyAdminOrStaff(passVal))?.role !== 'super') return showToast('ভুল পাসওয়ার্ড!');
+            const np = document.getElementById('settings-new-pass')?.value.trim(); if (np && !authOps) portalSettings.adminPass = np;
             portalSettings.slogan = document.getElementById('settings-slogan')?.value.trim() || portalSettings.slogan;
             portalSettings.editor = document.getElementById('settings-editor')?.value.trim() || portalSettings.editor;
             portalSettings.address = document.getElementById('settings-address')?.value.trim() || portalSettings.address;
@@ -2050,10 +2095,10 @@
             portalSettings.showWordmarkHome = Boolean(document.getElementById('settings-show-wordmark-home')?.checked);
             portalSettings.showRoundCard = Boolean(document.getElementById('settings-show-round-card')?.checked);
             portalSettings.showWordmarkCard = Boolean(document.getElementById('settings-show-wordmark-card')?.checked);
-            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(portalSettings));
+            try { localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(portalSettings)); } catch (e) { showToast('ব্রাউজারে জায়গা নেই, ছোট ছবি দিন'); }
             saveAuthSession({ role: 'super', pass: portalSettings.adminPass, name: 'মাস্টার অ্যাডমিন' });
             applySettingsToUI();
-            if (db && fbOps) { try { await fbOps.setDoc(fbOps.doc(db, `${PORTAL_CONFIG.storagePrefix}settings`, 'portal_config'), portalSettings, { merge: true }); } catch (err) {} }
+            if (db && fbOps) { try { await fbOps.setDoc(fbOps.doc(db, `${PORTAL_CONFIG.storagePrefix}settings`, 'portal_config'), (({ adminPass, subAdmins, pollVotes, ...pub }) => pub)(portalSettings), { merge: true }); } catch (err) { return showToast('ক্লাউডে সেভ হয়নি!'); } }
             closeSettingsModal(); showToast('পোর্টালের সকল সেটিংস সফলভাবে সেভ হয়েছে!');
         };
 
@@ -2118,6 +2163,7 @@
                     : 'pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-white text-slate-700 border border-slate-200')));
             });
             redrawActivePhotoCard();
+            ['800 40px "Hind Siliguri"', '700 40px "Tiro Bangla"', '40px "Galada"'].forEach(f => document.fonts?.load(f, 'বাংলা'));
         };
 
         window.handlePhotoCardInsetUpload = async function(e) { const f = e.target.files[0]; if (!f) return; const url = await compressImageToDataUrl(f, 450, 0.88); const img = new Image(); img.onload = () => { activeCardInsetImage = img; document.getElementById('pc-inset-clear-btn').classList.remove('hidden'); redrawActivePhotoCard(); }; img.src = url; };
@@ -2252,7 +2298,7 @@
             };
             lines = wrapText(fs);
             while (lines.length > 2 && fs > 30) { fs -= 2; lines = wrapText(fs); }
-            if (lines.length > 3) lines = lines.slice(0, 3);
+            if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] += '…'; }
             const actualLineH = Math.round(fs * 1.28);
             ctx.fillStyle = color; ctx.font = `bold ${fs}px "Tiro Bangla", "Hind Siliguri", serif`; ctx.textAlign = 'center';
             const totalH = (lines.length - 1) * actualLineH;
@@ -2310,11 +2356,11 @@
                 ctx.beginPath(); ctx.moveTo(216, 132); ctx.lineTo(258, 132); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(338, 132); ctx.lineTo(380, 132); ctx.stroke();
                 ctx.font = '700 18px "Hind Siliguri", sans-serif'; ctx.fillText('NEWS', 298, 138);
-                ctx.font = '600 19px "Hind Siliguri", sans-serif'; ctx.fillText('সত্যের সন্ধানে সবসময়', 298, 166);
+                ctx.font = '600 19px "Hind Siliguri", sans-serif'; ctx.fillText(portalSettings.slogan, 298, 166);
                 ctx.restore();
 
                 ctx.save();
-                const dateText = dateStr || '৩০ ডিসেম্বর ২০২৬';
+                const dateText = dateStr || new Date().toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' });
                 ctx.font = 'bold 26px "Hind Siliguri", sans-serif';
                 const dw = Math.max(245, ctx.measureText(dateText).width + 78);
                 const dx = W - dw - 42, dy = 56, dh = 56;
@@ -2368,8 +2414,8 @@
                     return out;
                 };
                 hLines = wrapHeadline(fs);
-                while (hLines.length > 3 && fs > 38) { fs -= 3; hLines = wrapHeadline(fs); }
-                if (hLines.length > 3) hLines = hLines.slice(0, 3);
+                while (hLines.length > 3 && fs > 30) { fs -= 3; hLines = wrapHeadline(fs); }
+                if (hLines.length > 3) { hLines = hLines.slice(0, 3); hLines[2] += '…'; }
                 const lH = Math.round(fs * 1.24);
                 ctx.font = `800 ${fs}px "Hind Siliguri", "Tiro Bangla", sans-serif`;
                 ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -2700,6 +2746,7 @@
 
         initApp();
     </script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>
 </html>
 ```
