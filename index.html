@@ -22,8 +22,8 @@
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="বাকেরগঞ্জ টাইমস | সত্যের পথে নির্ভীক">
 
-    <link id="dynamic-favicon" rel="icon" type="image/png">
-    <link id="dynamic-apple-icon" rel="apple-touch-icon">
+    <link id="dynamic-favicon" rel="icon" type="image/png" href="icon-192.png">
+    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="icon-192.png">
     <link id="dynamic-manifest" rel="manifest" href="manifest.json">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -90,105 +90,9 @@
             if (btn) btn.classList.add('hidden');
         });
 
-        (function setupPWAAndColoredIcon() {
-            try {
-                function buildBrandIcon(size) {
-                    const c = document.createElement('canvas');
-                    c.width = size;
-                    c.height = size;
-                    const ctx = c.getContext('2d');
-                    const s = size / 512;
-                    ctx.save();
-                    ctx.scale(s, s);
-
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, 512, 512);
-
-                    ctx.beginPath();
-                    ctx.arc(256, 256, 226, 0, Math.PI * 2);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fill();
-                    ctx.lineWidth = 22;
-                    ctx.strokeStyle = '#dc2626';
-                    ctx.stroke();
-
-                    ctx.beginPath();
-                    ctx.arc(256, 256, 200, 0, Math.PI * 2);
-                    ctx.lineWidth = 10;
-                    ctx.strokeStyle = '#111827';
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#111827';
-                    ctx.font = 'bold 26px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('সত্যের পথে নির্ভীক', 256, 138);
-
-                    ctx.fillStyle = '#dc2626';
-                    ctx.fillRect(160, 152, 192, 7);
-
-                    ctx.fillStyle = '#111827';
-                    ctx.font = '900 185px serif';
-                    ctx.fillText('বা', 256, 315);
-
-                    ctx.font = '900 44px sans-serif';
-                    ctx.fillStyle = '#111827';
-                    ctx.fillText('বাকেরগঞ্জ', 256, 385);
-                    ctx.fillStyle = '#dc2626';
-                    
-
-                    ctx.restore();
-                    return c.toDataURL('image/png');
-                }
-
-                const icon192 = buildBrandIcon(192);
-                const icon512 = buildBrandIcon(512);
-                const fav = document.getElementById('dynamic-favicon');
-                const apple = document.getElementById('dynamic-apple-icon');
-                if (fav) fav.href = icon512;
-                if (apple) apple.href = icon512;
-
-                const basePath = window.location.pathname.endsWith('/')
-                    ? window.location.pathname
-                    : window.location.pathname.replace(/[^/]*$/, '');
-                const startUrl = window.location.origin.startsWith('http')
-                    ? (window.location.origin + basePath)
-                    : 'https://bakerganjtimesnews.com/';
-
-                const manifestObj = {
-                    name: 'বাকেরগঞ্জ টাইমস | সত্যের পথে নির্ভীক',
-                    short_name: 'বাকেরগঞ্জ টাইমস',
-                    description: 'সত্যের পথে নির্ভীক — আধুনিক বাংলা অনলাইন নিউজ পোর্টাল',
-                    start_url: startUrl,
-                    scope: startUrl,
-                    display: 'standalone',
-                    orientation: 'portrait',
-                    background_color: '#ffffff',
-                    theme_color: '#dc2626',
-                    icons: [
-                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-                    ]
-                };
-                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                const manifestUrl = URL.createObjectURL(manifestBlob);
-                const manifestLink = document.getElementById('dynamic-manifest');
-                if (manifestLink) manifestLink.href = manifestUrl;
-
-                if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-                        const swCode = `
-                            self.addEventListener('install', (e) => self.skipWaiting());
-                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                            self.addEventListener('fetch', (e) => {
-                                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-                            });
-                        `;
-                        const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-                    });
-                }
-            } catch (e) {}
-        })();
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        }
     </script>
 </head>
 <body class="flex flex-col min-h-screen">
