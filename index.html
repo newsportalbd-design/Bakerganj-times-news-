@@ -2264,7 +2264,8 @@
                 document.getElementById('image-preview-img').src = compressedDataUrl;
                 document.getElementById('image-preview-box').classList.remove('hidden');
                 statusEl.classList.replace('text-blue-600', 'text-green-600');
-                statusEl.innerText = 'ছবি সংযুক্ত হয়েছে! (ক্লাউডে আপলোড হচ্ছে...)';
+                statusEl.innerText = 'ছবি সংযুক্ত হয়েছে!';
+                if (!IMGBB_API_KEY) return;
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -2293,11 +2294,49 @@
             document.getElementById('news-img-status').classList.add('hidden');
         };
 
+        function prepareLogoDataUrl(file, maxWidth, square) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                const url = URL.createObjectURL(file);
+                img.onload = function() {
+                    URL.revokeObjectURL(url);
+                    const full = document.createElement('canvas');
+                    full.width = img.width;
+                    full.height = img.height;
+                    const fx = full.getContext('2d');
+                    fx.drawImage(img, 0, 0);
+                    const px = fx.getImageData(0, 0, img.width, img.height).data;
+                    let x0 = img.width, y0 = img.height, x1 = -1, y1 = -1;
+                    for (let y = 0; y < img.height; y++) {
+                        for (let x = 0; x < img.width; x++) {
+                            if (px[(y * img.width + x) * 4 + 3] > 20) {
+                                x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+                                y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+                            }
+                        }
+                    }
+                    if (x1 < 0) { x0 = 0; y0 = 0; x1 = img.width - 1; y1 = img.height - 1; }
+                    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+                    const boxW = square ? Math.max(w, h) : w;
+                    const boxH = square ? Math.max(w, h) : h;
+                    const sc = Math.min(1, maxWidth / boxW);
+                    const out = document.createElement('canvas');
+                    out.width = Math.round(boxW * sc);
+                    out.height = Math.round(boxH * sc);
+                    out.getContext('2d').drawImage(full, x0, y0, w, h,
+                        (out.width - w * sc) / 2, (out.height - h * sc) / 2, w * sc, h * sc);
+                    resolve(out.toDataURL('image/png'));
+                };
+                img.onerror = reject;
+                img.src = url;
+            });
+        }
+
         window.previewLogoImage = async function(event) {
             const file = event.target.files[0];
             if (!file) return;
             try {
-                const logoUrl = await compressImageToDataUrl(file, 320, 0.85);
+                const logoUrl = await prepareLogoDataUrl(file, 360, true);
                 selectedLogoDataUrl = logoUrl;
                 document.getElementById('logo-preview-img').src = logoUrl;
                 document.getElementById('logo-preview-wrap').classList.remove('hidden');
@@ -2316,30 +2355,12 @@
             const file = event.target.files[0];
             if (!file) return;
             try {
-                const reader = new FileReader();
-                reader.onload = function(ev) {
-                    const img = new Image();
-                    img.onload = function() {
-                        const c = document.createElement('canvas');
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > 600) {
-                            h = Math.round((h * 600) / w);
-                            w = 600;
-                        }
-                        c.width = w;
-                        c.height = h;
-                        c.getContext('2d').drawImage(img, 0, 0, w, h);
-                        const dataUrl = c.toDataURL('image/png');
-                        selectedWordmarkLogoDataUrl = dataUrl;
-                        document.getElementById('wordmark-logo-preview-img').src = dataUrl;
-                        document.getElementById('wordmark-logo-preview-wrap').classList.remove('hidden');
-                    };
-                    img.src = ev.target.result;
-                };
-                reader.readAsDataURL(file);
+                const dataUrl = await prepareLogoDataUrl(file, 600, false);
+                selectedWordmarkLogoDataUrl = dataUrl;
+                document.getElementById('wordmark-logo-preview-img').src = dataUrl;
+                document.getElementById('wordmark-logo-preview-wrap').classList.remove('hidden');
             } catch (e) {
-                showToast('কর্নার লোগো ছবি লোড করা যায়নি!');
+                showToast('কর্নার লোগো ছবি লোড করা যায়নি!');
             }
         };
 
@@ -2498,9 +2519,13 @@
             const content = document.getElementById('news-content').value.trim();
             const isBreaking = document.getElementById('news-breaking').checked;
             const defaultBanner = `https://placehold.co/800x450/0f172a/ffffff?text=BakerganjTimes+News`;
-            const image = selectedNewsImageUrl || defaultBanner;
+            let image = selectedNewsImageUrl || defaultBanner;
 
             try {
+                if (image.startsWith('data:') && image.length > 700000) {
+                    const blob = await (await fetch(image)).blob();
+                    image = await compressImageToDataUrl(blob, 800, 0.7);
+                }
                 if (editId) {
                     const idx = allNews.findIndex(n => n.id === editId);
                     if (idx !== -1) {
@@ -2508,9 +2533,15 @@
                     }
                     saveLocalNews(allNews);
                     if (db && fbOps && !editId.startsWith('sample-')) {
-                        await fbOps.updateDoc(fbOps.doc(db, 'bt_news_articles', editId), {
-                            title, category, reporter, videoUrl, content, isBreaking, image
-                        });
+                        const changes = { title, category, reporter, videoUrl, content, isBreaking, image };
+                        const ref = fbOps.doc(db, 'bt_news_articles', editId);
+                        try {
+                            await fbOps.updateDoc(ref, changes);
+                        } catch (updateErr) {
+                            if (updateErr.code !== 'not-found' || idx === -1) throw updateErr;
+                            const { id, ...full } = allNews[idx];
+                            await fbOps.setDoc(ref, full);
+                        }
                     }
                     showToast('সংবাদ সফলভাবে আপডেট হয়েছে!');
                 } else {
@@ -2555,7 +2586,14 @@
                 renderNews();
                 closeAdminModal();
             } catch (err) {
-                showToast('সংবাদ প্রকাশে সমস্যা হয়েছে!');
+                console.error('Publish failed:', err);
+                const reasons = {
+                    'permission-denied': 'ফায়ারবেসের Firestore Rules লেখার অনুমতি দিচ্ছে না।',
+                    'invalid-argument': 'তথ্য গ্রহণ হয়নি। ছবি বা লেখা অতিরিক্ত বড় হতে পারে।',
+                    'resource-exhausted': 'ফায়ারবেসের ব্যবহার-সীমা (কোটা) শেষ হয়েছে।',
+                    'unavailable': 'ইন্টারনেট বা ফায়ারবেস সংযোগ পাওয়া যাচ্ছে না।'
+                };
+                alert(`সংবাদ প্রকাশে সমস্যা হয়েছে!\n\n${reasons[err.code] || 'অজানা সমস্যা।'}\n\nError: ${err.code || ''} ${err.message || err}`);
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = `<i class="fas fa-paper-plane"></i> প্রকাশ করুন`;
@@ -3604,6 +3642,10 @@
             if (document.getElementById('pc-img-zoom')) document.getElementById('pc-img-zoom').value = 100;
             if (document.getElementById('pc-img-pan-y')) document.getElementById('pc-img-pan-y').value = 0;
 
+            if (document.fonts) {
+                Promise.all(['600', '700'].map(w => document.fonts.load(`${w} 40px "Hind Siliguri"`, 'বাংলা abc')))
+                    .then(() => redrawActivePhotoCard()).catch(() => {});
+            }
             loadSavedPhotoCardAd();
             document.getElementById('photocard-modal').classList.remove('hidden');
 
@@ -3750,13 +3792,7 @@
                 ctx.font = '96px "Galada", "Tiro Bangla", serif';
                 ctx.fillStyle = '#0f172a';
                 ctx.textAlign = 'center';
-                ctx.fillText('বাকেরগঞ্জ টাইমস', W / 2 - 48, 144);
-
-                ctx.fillStyle = '#dc2626';
-                ctx.beginPath();
-                ctx.arc(W - 135, 114, 46, Math.PI, 0);
-                ctx.fill();
-                ctx.fillRect(W - 196, 118, 122, 5);
+                drawPaperMasthead(ctx, W / 2 - 48, 144);
 
                 ctx.fillStyle = '#475569';
                 ctx.font = 'bold 17px "Hind Siliguri", sans-serif';
@@ -3872,7 +3908,7 @@
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '92px "Galada", "Tiro Bangla", serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('বাকেরগঞ্জ টাইমস', W / 2, 162);
+                drawPaperMasthead(ctx, W / 2, 162);
                 ctx.fillStyle = '#fef08a';
                 ctx.font = 'bold 18px "Hind Siliguri", sans-serif';
                 ctx.fillText(`${portalSettings.slogan || 'সত্যের পথে নির্ভীক'}  |  বরিশাল সংস্করণ`, W / 2, 194);
@@ -3922,7 +3958,7 @@
                 ctx.fillStyle = '#ffffff';
                 ctx.textAlign = 'center';
                 ctx.textAlign = 'center';
- ctx.fillText('বাকেরগঞ্জ টাইমস', W / 2, 126);
+ drawPaperMasthead(ctx, W / 2, 126);
 
                 ctx.fillStyle = '#111827';
                 ctx.fillRect(36, 170, W - 72, 34);
@@ -3965,10 +4001,7 @@
                 ctx.lineWidth = 2;
                 ctx.fillRect(42, qBoxY, leftW, qBoxH);
                 ctx.strokeRect(42, qBoxY, leftW, qBoxH);
-                ctx.fillStyle = '#991b1b';
-                ctx.font = 'bold 21px "Tiro Bangla", serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(`“${titleText.slice(0, 38)}...”`, 42 + leftW / 2, qBoxY + qBoxH / 2 + 7);
+                drawTwoToneHeadline(ctx, `“${titleText}”`, 42 + leftW / 2, qBoxY + 10, leftW - 40, qBoxH - 20, '#991b1b', '#991b1b');
 
                 const rightX = 42 + leftW + 22;
                 const rightW = W - 42 - rightX;
@@ -3994,7 +4027,7 @@
                 ctx.fillStyle = '#fbbf24';
                 ctx.font = '90px "Galada", "Tiro Bangla", serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('বাকেরগঞ্জ টাইমস', W / 2, 134);
+                drawPaperMasthead(ctx, W / 2, 134);
                 ctx.fillStyle = '#e2e8f0';
                 ctx.font = 'bold 17px "Hind Siliguri", sans-serif';
                 ctx.fillText(`${portalSettings.slogan || 'সত্যের পথে নির্ভীক'}  •  www.bakerganjtimesnews.com`, W / 2, 168);
@@ -4081,7 +4114,7 @@
                 ctx.font = '92px "Galada", "Tiro Bangla", serif';
                 ctx.fillStyle = '#ffffff';
                 ctx.textAlign = 'center';
-                ctx.fillText('বাকেরগঞ্জ টাইমস', W / 2, 142);
+                drawPaperMasthead(ctx, W / 2, 142);
             } else {
                 ctx.fillStyle = '#0f172a';
                 ctx.font = 'bold 22px "Hind Siliguri", sans-serif';
@@ -4092,7 +4125,7 @@
                 ctx.fillStyle = '#b91c1c';
                 ctx.textAlign = 'right';
                 ctx.textAlign = 'center';
- ctx.fillText('বাকেরগঞ্জ টাইমস', W / 2, 152);
+ drawPaperMasthead(ctx, W / 2, 152);
             }
 
             const accentGreen = d === 21 ? '#991b1b' : '#065f46';
@@ -4201,6 +4234,14 @@
             drawCardSponsorBadge(ctx, W, data.sponsorStr);
         }
 
+        function drawPaperMasthead(ctx, x, baseline) {
+            if (hasCapsuleLogo()) {
+                drawLogoInBox(ctx, activeWordmarkLogoImg, x, baseline - 88, 520, 90, 'center');
+            } else {
+                ctx.fillText('বাকেরগঞ্জ টাইমস', x, baseline);
+            }
+        }
+
         function drawNewspaperBottomBar(ctx, W, H, bgCol) {
             const footY = H - 62;
             ctx.fillStyle = bgCol;
@@ -4221,7 +4262,8 @@
             const isNewspaper = isNewspaperPageDesign(selectedPhotoCardDesign);
             const hasAdBanner = Boolean(activeCardAdImage);
             const stripH = 135;
-            const baseH = isNewspaper ? 1540 : 1080;
+            const isMaster = Number(selectedPhotoCardDesign) === 0;
+            const baseH = isNewspaper ? 1540 : (isMaster ? 1350 : 1080);
 
             canvas.width = 1080;
             canvas.height = hasAdBanner ? (baseH + stripH) : baseH;
@@ -4238,6 +4280,8 @@
                         : '১০৮০×১০৮০ পিক্সেল (ফেসবুক ও ইনস্টাগ্রামের জন্য উপযুক্ত)';
                 }
             }
+
+            if (dimLabel && isMaster) dimLabel.innerText = hasAdBanner ? '১০৮০×১৪৮৫ পিক্সেল' : '১০৮০×১৩৫০ পিক্সেল (মাস্টার ফটো কার্ড)';
 
             const zoomPct = Number(document.getElementById('pc-img-zoom')?.value || 100);
             const panY = Number(document.getElementById('pc-img-pan-y')?.value || 0);
@@ -4261,9 +4305,10 @@
             };
 
             drawCardContent(ctx, cardData, activeCardImage);
-            if (portalSettings.showRoundCard !== false && Number(selectedPhotoCardDesign) !== 3) {
+            if (portalSettings.showRoundCard !== false && !isMaster && Number(selectedPhotoCardDesign) !== 3) {
                 if (isNewspaper) {
-                    drawOverlayRoundLogoBadge(ctx, 540, 248, 38);
+                    const paperY = { 16: 112, 17: 110, 18: 139, 19: 100, 20: 108, 21: 105 }[Number(selectedPhotoCardDesign)];
+                    drawOverlayRoundLogoBadge(ctx, 955, paperY, 48);
                 } else {
                     const roundBadgePosMap = {
                         1: { x: 540, y: 667, r: 46 },
@@ -4277,7 +4322,7 @@
                         10: { x: 540, y: 452, r: 44 },
                         11: { x: 540, y: 594, r: 44 },
                         12: { x: 540, y: 604, r: 44 },
-                        13: { x: 540, y: 390, r: 40 },
+                        13: { x: 540, y: 428, r: 40 },
                         14: { x: 540, y: 770, r: 44 },
                         15: { x: 490, y: 600, r: 44 }
                     };
@@ -4285,7 +4330,7 @@
                     drawOverlayRoundLogoBadge(ctx, pos.x, pos.y, pos.r);
                 }
             }
-            if (activeCardInsetImage && !isNewspaper) {
+            if (activeCardInsetImage && !isNewspaper && !isMaster) {
                 drawInsetCirclePhoto(ctx, activeCardInsetImage, 1080, 1080);
             }
             if (hasAdBanner) {
@@ -4383,6 +4428,15 @@
         }
 
         function drawFittedImageInBox(ctx, img, x, y, w, h, zoom = 1, panY = 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.clip();
+            paintFittedImage(ctx, img, x, y, w, h, zoom, panY);
+            ctx.restore();
+        }
+
+        function paintFittedImage(ctx, img, x, y, w, h, zoom, panY) {
             if (!img) {
                 ctx.fillStyle = '#1e293b';
                 ctx.fillRect(x, y, w, h);
@@ -4414,12 +4468,9 @@
         function drawMastheadBadge(ctx, cx, cy, lightText) {
             ctx.save();
             if (portalSettings.showWordmarkCard !== false && activeWordmarkLogoImg) {
-                const maxW = 460;
-                const maxH = 110;
-                const sc = Math.min(maxW / activeWordmarkLogoImg.width, maxH / activeWordmarkLogoImg.height);
-                const dw = activeWordmarkLogoImg.width * sc;
-                const dh = activeWordmarkLogoImg.height * sc;
-                ctx.drawImage(activeWordmarkLogoImg, cx - dw / 2, cy - dh / 2 - 18, dw, dh);
+                const d = Number(selectedPhotoCardDesign);
+                const x = d === 14 ? 1036 : ({ 5: 62, 6: 72, 9: 128 }[d] || 40);
+                drawLogoInBox(ctx, activeWordmarkLogoImg, x, d === 5 ? 46 : 20, 330, 90, d === 14 ? 'right' : 'left');
                 ctx.restore();
                 return;
             }
@@ -4522,7 +4573,152 @@
             ctx.restore();
         }
 
+        function hasCapsuleLogo() {
+            return Boolean(portalSettings.customWordmarkLogo && portalSettings.showWordmarkCard !== false && activeWordmarkLogoImg);
+        }
+
+        function drawLogoInBox(ctx, logo, x, y, maxW, maxH, align = 'left') {
+            const sc = Math.min(maxW / logo.width, maxH / logo.height);
+            const w = logo.width * sc, h = logo.height * sc;
+            const dx = align === 'center' ? x - w / 2 : (align === 'right' ? x - w : x);
+            const dy = y + (maxH - h) / 2;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            ctx.beginPath();
+            ctx.roundRect(dx - 12, dy - 6, w + 24, h + 12, (h + 12) / 2);
+            ctx.fill();
+            ctx.restore();
+            ctx.drawImage(logo, dx, dy, w, h);
+        }
+
+        // ===== Master photo card (design 0): 1080x1350 =====
+        function drawMasterCard(ctx, data, img) {
+            const W = 1080, H = 1350, F = '"Hind Siliguri", sans-serif';
+            const poly = (pts, fill) => {
+                ctx.beginPath();
+                pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+                ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+            };
+            const circle = (x, y, r, fill) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); };
+            const write = (t, x, y, font, color, align = 'left', maxW) => {
+                ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y, maxW);
+            };
+            ctx.save();
+            ctx.textBaseline = 'alphabetic';
+
+            // photo
+            const PH = 900;
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, W, PH);
+            if (img) {
+                ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, PH); ctx.clip();
+                const sc = Math.max(W / img.width, PH / img.height) * (data.imgZoom || 1);
+                const dw = img.width * sc, dh = img.height * sc;
+                ctx.drawImage(img, (W - dw) / 2, (PH - dh) / 2 + (data.imgPanY || 0), dw, dh);
+                ctx.restore();
+            }
+
+            // top-left: capsule logo (text panel until one is uploaded)
+            if (hasCapsuleLogo()) {
+                drawLogoInBox(ctx, activeWordmarkLogoImg, 40, 44, 420, 130);
+            } else {
+                ctx.fillStyle = 'rgba(30, 41, 59, 0.68)';
+                ctx.beginPath(); ctx.roundRect(-20, 47, 300, 150, 16); ctx.fill();
+                write('BAKERGANJ', 140, 89, '800 32px ' + F, '#ffffff', 'center', 225);
+                write('TIMES', 140, 120, '800 32px ' + F, '#ffffff', 'center', 225);
+                write('— NEWS —', 140, 146, '600 19px ' + F, '#ffffff', 'center');
+                ctx.fillStyle = '#dc2626'; ctx.fillRect(39, 154, 202, 3);
+                write('সত্যের সন্ধানে সবসময়', 140, 184, '700 22px ' + F, '#ffffff', 'center', 220);
+            }
+
+            // date pill
+            const date = (data.dateStr || '').replace(/^\S*বার,?\s*/, '').replace(/,/g, '');
+            ctx.font = '700 28px ' + F;
+            const pw = Math.max(280, ctx.measureText(date).width + 95), px = W - 50 - pw;
+            ctx.fillStyle = 'rgba(127, 29, 29, 0.82)';
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(px, 82, pw, 54, 27); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+            ctx.strokeRect(px + 24, 97, 27, 25);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(px + 24, 97, 27, 8); ctx.fillRect(px + 30, 92, 3, 7); ctx.fillRect(px + 42, 92, 3, 7);
+            [0, 1, 2].forEach(i => { ctx.fillRect(px + 29 + i * 7, 110, 3, 3); ctx.fillRect(px + 29 + i * 7, 116, 3, 3); });
+            write(date, px + 64, 119, '700 28px ' + F, '#ffffff');
+
+            // bottom navy panel
+            const TOP = 886;
+            const bg = ctx.createRadialGradient(W / 2, 1090, 50, W / 2, 1090, 700);
+            bg.addColorStop(0, '#163a72'); bg.addColorStop(1, '#06122b');
+            ctx.fillStyle = bg; ctx.fillRect(0, TOP, W, H - TOP);
+            ctx.fillStyle = 'rgba(147, 197, 253, 0.09)';
+            [[230, 1040, 150, 70], [330, 1180, 60, 90], [560, 1020, 90, 60], [590, 1140, 80, 110], [790, 1050, 190, 80], [900, 1200, 70, 40]].forEach(([cx, cy, rx, ry]) => {
+                for (let x = -rx; x <= rx; x += 11) for (let y = -ry; y <= ry; y += 11) {
+                    if ((x / rx) ** 2 + (y / ry) ** 2 <= 1) ctx.fillRect(cx + x, cy + y, 4, 4);
+                }
+            });
+            poly([[0, TOP], [170, TOP], [0, 1080]], '#8f1420');
+            poly([[170, TOP], [192, TOP], [0, 1105], [0, 1080]], '#d4a24c');
+            poly([[W, TOP], [W - 170, TOP], [W, 1080]], '#8f1420');
+            poly([[W - 170, TOP], [W - 192, TOP], [W, 1105], [W, 1080]], '#d4a24c');
+            ctx.fillStyle = '#d4a24c'; ctx.fillRect(0, TOP - 4, W, 5);
+
+            // round logo in the middle of the border line
+            if (portalSettings.showRoundCard !== false) drawOverlayRoundLogoBadge(ctx, W / 2, TOP - 2, 64);
+
+            // headline: white lines, last line gold. "|" forces a line break
+            const lines = masterHeadlineLines(ctx, data.title || '', F);
+            let size = 76;
+            const widest = () => { ctx.font = `700 ${size}px ${F}`; return Math.max(...lines.map(t => ctx.measureText(t).width)); };
+            while (size > 34 && widest() > W - 130) size -= 2;
+            const gap = size * 1.3;
+            const first = 1095 - gap * (lines.length - 1) / 2 + size * 0.3;
+            ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+            lines.forEach((t, i) => {
+                const gold = lines.length > 1 && i === lines.length - 1;
+                write(t, W / 2, first + i * gap, `700 ${size}px ${F}`, gold ? '#fcc419' : '#ffffff', 'center', W - 110);
+            });
+            ctx.shadowColor = 'transparent';
+
+            // reporter, footer
+            write(data.reporterStr || 'নিজস্ব প্রতিবেদক', 50, 1274, '600 24px ' + F, '#e2e8f0', 'left', 480);
+            if (data.sponsorStr) write(data.sponsorStr, W - 50, 1274, '600 24px ' + F, '#fde047', 'right', 470);
+            ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(40, 1292, W - 80, 2);
+            write('বাকেরগঞ্জ টাইমস নিউজ  |  Bakerganj Times News', 50, 1332, '600 27px ' + F, '#ffffff', 'left', 800);
+
+            circle(896, 1322, 21, '#1877f2');
+            write('f', 900, 1337, '900 40px sans-serif', '#ffffff', 'center');
+            circle(952, 1322, 21, '#e60000');
+            poly([[945, 1312], [945, 1332], [963, 1322]], '#ffffff');
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+            [[19, 19], [9, 19]].forEach(([rx, ry]) => { ctx.beginPath(); ctx.ellipse(1008, 1322, rx, ry, 0, 0, Math.PI * 2); ctx.stroke(); });
+            ctx.beginPath(); ctx.moveTo(989, 1322); ctx.lineTo(1027, 1322); ctx.stroke();
+            ctx.restore();
+        }
+
+        function masterHeadlineLines(ctx, title, font) {
+            if (title.includes('|')) return title.split('|').map(t => t.trim()).filter(Boolean);
+            const words = title.trim().split(/\s+/);
+            if (words.length < 5) return words.length < 3 ? [words.join(' ')] : [words.slice(0, -2).join(' '), words.slice(-2).join(' ')];
+            ctx.font = `700 70px ${font}`;
+            let best = null, bestScore = Infinity;
+            for (let a = 1; a < words.length - 1; a++) {
+                for (let b = a + 1; b < words.length; b++) {
+                    const parts = [words.slice(0, a), words.slice(a, b), words.slice(b)].map(p => p.join(' '));
+                    let score = Math.max(...parts.map(t => ctx.measureText(t).width));
+                    parts.slice(0, 2).forEach(t => { if (/[,:;।—]$/.test(t)) score -= 90; });
+                    score -= ctx.measureText(parts[0]).width * 0.001;
+                    if (score < bestScore) { bestScore = score; best = parts; }
+                }
+            }
+            return best;
+        }
+
         function drawCardContent(ctx, data, img) {
+            if (Number(data.design) === 0) {
+                drawMasterCard(ctx, data, img);
+                return;
+            }
             const W = 1080;
             const H = 1080;
             const design = Number(data.design || 1);
@@ -4580,7 +4776,7 @@
                 const mastY = 92;
 
                 if (portalSettings.showWordmarkCard !== false && activeWordmarkLogoImg) {
-                    const maxW = 420;
+                    const maxW = 320;
                     const maxH = 92;
                     const sc = Math.min(maxW / activeWordmarkLogoImg.width, maxH / activeWordmarkLogoImg.height);
                     const dw = activeWordmarkLogoImg.width * sc;
@@ -4623,11 +4819,13 @@
                     ctx.restore();
                 }
 
+                if (!hasCapsuleLogo()) {
                 const ruleW = 440;
                 ctx.fillStyle = '#0f172a';
                 ctx.fillRect(centerX - ruleW / 2, 114, ruleW, 3);
                 ctx.fillStyle = '#dc2626';
                 ctx.fillRect(centerX - 110, 113, 220, 5);
+                }
 
                 const frameX = 55;
                 const frameY = 142;
@@ -5198,7 +5396,7 @@
                 ctx.font = 'bold 18px "Hind Siliguri", sans-serif';
                 ctx.fillText(data.category, 240, 183);
 
-                drawTwoToneHeadline(ctx, titleText, 245, 230, 420, 680, '#fde047', '#ffffff');
+                drawTwoToneHeadline(ctx, titleText, 230, 230, 380, 680, '#fde047', '#ffffff');
 
                 drawFooterBar(ctx, W, H, 'gold');
                 drawCardSponsorBadge(ctx, W, data.sponsorStr);
@@ -5353,7 +5551,7 @@
             ctx.fillStyle = '#0f172a';
             ctx.font = '900 19px "Hind Siliguri", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(`⚡ ${data.category} • ${dateText}`, W - 202, 69);
+            ctx.fillText(`⚡ ${data.category} • ${dateText}`, W - 202, 69, 275);
 
             ctx.save();
             ctx.beginPath();
@@ -5373,7 +5571,7 @@
             ctx.font = 'bold 19px "Hind Siliguri", sans-serif';
             const textW = ctx.measureText(sponsorStr).width + 44;
             const bx = (W - textW) / 2;
-            const by = 964;
+            const by = isNewspaperPageDesign(selectedPhotoCardDesign) ? 1505 : (Number(selectedPhotoCardDesign) === 14 ? 690 : 964);
 
             ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
             ctx.shadowBlur = 10;
@@ -5455,7 +5653,7 @@
             const redCount = colonIdx !== -1 ? colonIdx + 1 : Math.max(1, Math.min(3, Math.ceil(words.length * 0.35)));
 
             let fontSize = words.length <= 6 ? 76 : (words.length <= 10 ? 64 : 54);
-            const maxLinesAllowed = words.length <= 10 ? 2 : 3;
+            const maxLinesAllowed = maxWidth < 500 ? 7 : (words.length <= 10 ? 2 : 3);
             let lineHeight = Math.round(fontSize * 1.32);
             let wrappedLines = [];
 
