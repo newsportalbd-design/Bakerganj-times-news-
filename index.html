@@ -385,6 +385,9 @@
 
                 <div id="admin-password-wrapper">
                     <label class="block text-sm font-bold text-gray-800 mb-1">অ্যাডমিন / প্রতিনিধি পাসওয়ার্ড *</label>
+                    <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-bold text-red-600 hover:underline block mb-1">
+                        <i class="fas fa-key mr-1"></i> পাসওয়ার্ড ভুলে গেছেন?
+                    </button>
                     <input type="password" id="admin-password" oninput="autoFillReporterName()" placeholder="পাসওয়ার্ড দিন " 
                         class="smart-input w-full px-3.5 py-2 border border-gray-300 rounded-xl focus:outline-none text-sm">
                 </div>
@@ -506,6 +509,9 @@
 
                 <div id="settings-password-wrapper">
                     <label class="block text-sm font-semibold text-gray-700 mb-1">বর্তমান সুপার অ্যাডমিন পাসওয়ার্ড *</label>
+                    <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-bold text-red-600 hover:underline block mb-1">
+                        <i class="fas fa-key mr-1"></i> পাসওয়ার্ড ভুলে গেছেন?
+                    </button>
                     <input type="password" id="settings-current-pass" placeholder="বর্তমান পাসওয়ার্ড দিন " 
                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-red-600">
                 </div>
@@ -800,9 +806,10 @@
             <div id="pc-design-selector-wrap" class="mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                 <div class="flex items-center justify-between gap-2 mb-2">
                     <label for="pc-design-select" class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                        <i class="fas fa-palette text-red-600"></i> ফটো কার্ড ডিজাইন (১–২১):
+                        <i class="fas fa-palette text-red-600"></i> ফটো কার্ড ডিজাইন (০–২১):
                     </label>
                     <select id="pc-design-select" onchange="selectPhotoCardDesign(this.value)" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900 focus:outline-none focus:border-red-600 max-w-[250px] sm:max-w-xs">
+                        <option value="0">০. মাস্টার ফটো কার্ড (অফিসিয়াল) ★★★</option>
                         <option value="1">১. বাকেরগঞ্জ টাইমস মূল ক্লাসিক (অরিজিনাল)</option>
                         <option value="2">২. স্মোকি ব্লার রাইজিং (নিচে ঝাপসা)</option>
                         <option value="3">৩. আকাশী মানচিত্র নিউজ পিল ★</option>
@@ -827,7 +834,8 @@
                     </select>
                 </div>
                 <div id="pc-design-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    <button type="button" data-design="1" onclick="selectPhotoCardDesign('1')" class="pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-red-600 text-white">১. মূল ক্লাসিক</button>
+                    <button type="button" data-design="0" onclick="selectPhotoCardDesign('0')" class="pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-gradient-to-r from-red-700 to-amber-600 text-white shadow">০. মাস্টার কার্ড ★★★</button>
+                    <button type="button" data-design="1" onclick="selectPhotoCardDesign('1')" class="pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">১. মূল ক্লাসিক</button>
                     <button type="button" data-design="2" onclick="selectPhotoCardDesign('2')" class="pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">২. স্মোকি ব্লার</button>
                     <button type="button" data-design="3" onclick="selectPhotoCardDesign('3')" class="pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-sky-100 text-sky-900 border border-sky-300 hover:bg-sky-200">৩. আকাশী মানচিত্র ★</button>
                     <button type="button" data-design="4" onclick="selectPhotoCardDesign('4')" class="pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">৪. সিনেম্যাটিক</button>
@@ -933,6 +941,31 @@
         </div>
     </div>
 
+    <!-- Forgot / Reset Master Password Modal -->
+    <div id="forgot-password-modal" class="fixed inset-0 bg-black/80 z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border-t-4 border-red-600">
+            <button onclick="closeForgotPasswordModal()" class="absolute top-4 right-4 text-gray-500 hover:text-red-600 text-xl"><i class="fas fa-times"></i></button>
+            <div class="text-center mb-5">
+                <div class="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-2 text-xl"><i class="fas fa-unlock-alt"></i></div>
+                <h3 class="text-xl font-bold text-gray-900">পাসওয়ার্ড রিসেট করুন</h3>
+                <p class="text-xs text-gray-500 mt-1">নিবন্ধিত অ্যাডমিন ইমেইল দিয়ে সাথে সাথেই নতুন মাস্টার পাসওয়ার্ড সেট করুন।</p>
+            </div>
+            <form onsubmit="handleMasterPasswordReset(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-800 mb-1">অ্যাডমিন / রিকভারি ইমেইল *</label>
+                    <input type="email" id="reset-email-input" required placeholder="bakerganjtimesnews@gmail.com" class="smart-input w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-800 mb-1">নতুন মাস্টার পাসওয়ার্ড *</label>
+                    <input type="text" id="reset-new-pass-input" required minlength="4" placeholder="কমপক্ষে ৪ অক্ষরের নতুন পাসওয়ার্ড" class="smart-input w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow transition">
+                    <i class="fas fa-save mr-1"></i> নতুন পাসওয়ার্ড সেভ ও লগইন করুন
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- Custom Toast Notification -->
     <div id="toast" class="fixed bottom-5 right-5 bg-gray-900 text-white px-5 py-3 rounded-lg shadow-xl border-l-4 border-red-600 transform translate-y-24 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
         <i class="fas fa-check-circle text-red-500 text-lg"></i>
@@ -954,7 +987,7 @@
         const OFFICIAL_PORTAL_URL = "https://bakerganjtimesnews.com/";
 
         let portalSettings = {
-            adminPass: "",
+            adminPass: "1234",
             slogan: "সত্যের পথে নির্ভীক",
             editor: "মোঃ সৌরভ হাওলাদার",
             address: "বাকেরগঞ্জ, বরিশাল",
@@ -1020,14 +1053,12 @@
             }
         };
 
-        var authOps = null, isAdmin = false;
         function getActiveSession() {
-            if (authOps) return isAdmin ? { role: 'super', name: 'মাস্টার অ্যাডমিন' } : null;
             try {
                 const raw = localStorage.getItem('bakerganjtimes_auth_session');
                 if (!raw) return null;
                 const parsed = JSON.parse(raw);
-                if (parsed.role === 'super' && parsed.pass === portalSettings.adminPass) {
+                if (parsed.role === 'super' && parsed.pass === String(portalSettings.adminPass || '1234').trim()) {
                     return parsed;
                 }
                 if (parsed.role === 'staff') {
@@ -1048,7 +1079,6 @@
         }
 
         window.logoutSession = function() {
-            if (authOps) authOps.signOut(auth);
             savedAuthSession = null;
             try {
                 localStorage.removeItem('bakerganjtimes_auth_session');
@@ -1078,6 +1108,7 @@
                     if (!Array.isArray(portalSettings.sponsorAds)) portalSettings.sponsorAds = [];
                 }
             } catch (e) {}
+            if (!portalSettings.adminPass) portalSettings.adminPass = '1234';
             applySettingsToUI();
             updateSessionUI();
         }
@@ -1318,30 +1349,18 @@
             checkUrlHashForArticle();
 
             try {
-                const [appMod, authMod, fsMod] = await Promise.all([
+                const [appMod, fsMod] = await Promise.all([
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
-                    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
                 ]);
                 fbOps = fsMod;
                 const app = appMod.initializeApp(firebaseConfig);
                 db = fsMod.getFirestore(app);
-                auth = authMod.getAuth(app);
 
                 document.getElementById('db-status-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> লাইভ ক্লাউড`;
                 listenToCloudSettings();
                 listenToNews();
-
-                authOps = authMod;
-                authMod.onAuthStateChanged(auth, (user) => {
-                    if (!user) return authMod.signInAnonymously(auth).catch(() => {});
-                    isAdmin = user.email === 'bakerganjtimesnews@gmail.com';
-                    savedAuthSession = getActiveSession(); if (typeof updateSessionUI === 'function') updateSessionUI();
-                    currentUser = user;
-                    if (user) {
-                        trackAndListenSiteVisitors();
-                    }
-                });
+                trackAndListenSiteVisitors();
             } catch (error) {
                 document.getElementById('db-status-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> লোকাল প্রিভিউ`;
                 trackLocalFallbackVisitors();
@@ -2409,23 +2428,54 @@
         async function verifyAdminOrStaff(inputPass) {
             const active = getActiveSession();
             if (active) return active;
-            if (authOps) {
-                try { await authOps.signInWithEmailAndPassword(auth, 'bakerganjtimesnews@gmail.com', inputPass); isAdmin = true; return getActiveSession(); }
-                catch (e) { return null; }
-            }
-            if (inputPass === portalSettings.adminPass) {
-                const sess = { role: 'super', pass: inputPass, name: 'মাস্টার অ্যাডমিন' };
+            const p = String(inputPass || '').trim();
+            if (!p) return null;
+            if (p === String(portalSettings.adminPass || '1234').trim()) {
+                const sess = { role: 'super', pass: p, name: 'মাস্টার অ্যাডমিন' };
                 saveAuthSession(sess);
                 return sess;
             }
-            const staff = (portalSettings.subAdmins || []).find(s => s.pass === inputPass && s.active !== false);
+            const staff = (portalSettings.subAdmins || []).find(s => s.pass === p && s.active !== false);
             if (staff) {
-                const sess = { role: 'staff', pass: inputPass, name: staff.name, staffRole: staff.role };
+                const sess = { role: 'staff', pass: p, name: staff.name, staffRole: staff.role };
                 saveAuthSession(sess);
                 return sess;
             }
             return null;
         }
+
+        window.openForgotPasswordModal = function() {
+            const resetEmailEl = document.getElementById('reset-email-input');
+            const resetPassEl = document.getElementById('reset-new-pass-input');
+            if (resetEmailEl) resetEmailEl.value = portalSettings.email || 'bakerganjtimesnews@gmail.com';
+            if (resetPassEl) resetPassEl.value = '';
+            document.getElementById('forgot-password-modal').classList.remove('hidden');
+        };
+        window.closeForgotPasswordModal = function() {
+            document.getElementById('forgot-password-modal').classList.add('hidden');
+        };
+        window.handleMasterPasswordReset = function(e) {
+            e.preventDefault();
+            const email = document.getElementById('reset-email-input').value.trim().toLowerCase();
+            const newPass = document.getElementById('reset-new-pass-input').value.trim();
+            const officialEmail = (portalSettings.email || 'bakerganjtimesnews@gmail.com').toLowerCase();
+            if (email !== officialEmail && email !== 'bakerganjtimesnews@gmail.com') {
+                showToast('ইমেইলটি মিলেনি! সঠিক অ্যাডমিন ইমেইল দিন।');
+                return;
+            }
+            if (newPass.length < 4) {
+                showToast('নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।');
+                return;
+            }
+            portalSettings.adminPass = newPass;
+            try { localStorage.setItem('bakerganjtimes_settings', JSON.stringify(portalSettings)); } catch (err) {}
+            if (db && fbOps) {
+                fbOps.setDoc(fbOps.doc(db, 'bt_news_settings', 'portal_config'), { adminPass: newPass }, { merge: true }).catch(() => {});
+            }
+            saveAuthSession({ role: 'super', pass: newPass, name: 'মাস্টার অ্যাডমিন' });
+            closeForgotPasswordModal();
+            showToast('নতুন মাস্টার পাসওয়ার্ড সেভ ও লগইন হয়েছে!');
+        };
 
         window.handlePostNews = async function(e) {
             e.preventDefault();
@@ -3384,7 +3434,7 @@
         let activeCardInsetImage = null;
         let activeRoundLogoImg = null;
         let activeWordmarkLogoImg = null;
-        let selectedPhotoCardDesign = 1;
+        let selectedPhotoCardDesign = 0;
 
         function refreshPhotoCardBrandLogos() {
             if (portalSettings.customLogo && portalSettings.showRoundCard !== false) {
@@ -3431,6 +3481,8 @@
                 const isNewspaper = d >= 16 && d <= 21;
                 if (d === Number(designNum)) {
                     pill.className = 'pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-red-600 text-white shadow-xs';
+                } else if (d === 0) {
+                    pill.className = 'pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-gradient-to-r from-red-700 to-amber-600 text-white shadow';
                 } else if (d === 3) {
                     pill.className = 'pc-design-pill px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 bg-sky-100 text-sky-900 border border-sky-300 hover:bg-sky-200';
                 } else if (isNewspaper) {
@@ -3442,8 +3494,8 @@
         }
 
         window.selectPhotoCardDesign = function(designNum) {
-            const parsed = Number(designNum) || 1;
-            selectedPhotoCardDesign = Math.min(21, Math.max(1, parsed));
+            const parsed = Number(designNum);
+            selectedPhotoCardDesign = Number.isNaN(parsed) ? 1 : Math.min(21, Math.max(0, parsed));
             syncDesignSelectorUI(selectedPhotoCardDesign);
             redrawActivePhotoCard();
         };
