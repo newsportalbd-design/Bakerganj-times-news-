@@ -12,7 +12,6 @@
     <!-- Facebook Open Graph (OG) Meta Tags -->
     <meta property="og:title" content="বাকেরগঞ্জ টাইমস | সত্যের পথে নির্ভীক">
     <meta property="og:description" content="সত্যের পথে নির্ভীক — বস্তুনিষ্ঠ ও নিরপেক্ষ সংবাদ পরিবেশনে প্রতিশ্রুতিবদ্ধ একটি আধুনিক অনলাইন নিউজ পোর্টাল।">
-    <meta property="og:url" content="https://bakerganjtimesnews.com/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="বাকেরগঞ্জ টাইমস">
     <meta property="og:image" content="icon-512.png">
@@ -1802,10 +1801,6 @@
         }
 
         function getPortalBaseUrl() {
-            const currentHref = window.location.href.split('#')[0].split('?')[0];
-            if (currentHref.startsWith('http') && currentHref.includes('bakerganjtimes')) {
-                return currentHref.endsWith('/') ? currentHref : currentHref + '/';
-            }
             return OFFICIAL_PORTAL_URL;
         }
 
