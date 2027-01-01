@@ -1801,6 +1801,9 @@
         }
 
         function getPortalBaseUrl() {
+            if (window.location.protocol.startsWith('http')) {
+                return window.location.origin + window.location.pathname.replace(/index\.html\/?$/, '');
+            }
             return OFFICIAL_PORTAL_URL;
         }
 
